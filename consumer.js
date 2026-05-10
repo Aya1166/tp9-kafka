@@ -1,34 +1,32 @@
 const { Kafka } = require("kafkajs");
-require("dotenv").config();
+const { connectDB, getDB } = require("./db");
 
 const kafka = new Kafka({
-  clientId: "tp9-consumer",
-  brokers: [process.env.KAFKA_BROKER],
+  clientId: "consumer",
+  brokers: ["localhost:9092"],
 });
 
-const consumer = kafka.consumer({
-  groupId: "test-group",
-});
+const consumer = kafka.consumer({ groupId: "group1" });
 
 async function run() {
-  await consumer.connect();
+  await connectDB();
+  const db = getDB();
 
-  await consumer.subscribe({
-    topic: process.env.KAFKA_TOPIC,
-    fromBeginning: true,
-  });
+  await consumer.connect();
+  await consumer.subscribe({ topic: "test-topic", fromBeginning: true });
 
   await consumer.run({
-    eachMessage: async ({ topic, partition, message }) => {
-      console.log({
-        topic,
-        partition,
-        offset: message.offset,
-        key: message.key.toString(),
-        value: message.value.toString(),
+    eachMessage: async ({ message }) => {
+      const data = JSON.parse(message.value.toString());
+
+      await db.collection("kafka_messages").insertOne({
+        ...data,
+        createdAt: new Date(),
       });
+
+      console.log("Saved to MongoDB:", data);
     },
   });
 }
 
-run().catch(console.error);
+run();

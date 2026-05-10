@@ -1,35 +1,31 @@
 const { Kafka } = require("kafkajs");
-require("dotenv").config();
 
 const kafka = new Kafka({
-  clientId: "tp9-producer",
-  brokers: [process.env.KAFKA_BROKER],
+  clientId: "producer",
+  brokers: ["localhost:9092"],
 });
 
 const producer = kafka.producer();
 
-async function run() {
+const run = async () => {
   await producer.connect();
 
   setInterval(async () => {
-    const data = {
-      sensor: "sensor-01",
-      temperature: (20 + Math.random() * 10).toFixed(2),
-      createdAt: new Date().toISOString(),
+    const message = {
+      deviceId: "sensor-1",
+      temperature: Math.random() * 30,
+      time: new Date().toISOString(),
     };
 
     await producer.send({
-      topic: process.env.KAFKA_TOPIC,
+      topic: "test-topic",
       messages: [
-        {
-          key: data.sensor,
-          value: JSON.stringify(data),
-        },
+        { value: JSON.stringify(message) }
       ],
     });
 
-    console.log("Message sent:", data);
+    console.log("Sent:", message);
   }, 2000);
-}
+};
 
-run().catch(console.error);
+run();
